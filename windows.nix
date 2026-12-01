@@ -10,7 +10,7 @@
 #
 # Pipeline mirrors the native `mk`: A (treePerl) installs lib/perl5 with @INC
 # pinned to /zip and Config scrubbed of /nix; B (vfsPerl) relinks the same perl
-# with the four win32 interceptions + the dispatcher's main (self-EOF VFS, no
+# with the win32 interceptions + the dispatcher's main (self-EOF VFS, no
 # blob object), dropping lib/perl5 on disk; withUnpinEmbed stages that tree + the
 # applet scripts + sitecustomize.pl and packs perl.exe's single EOF ZIP (aliases
 # and man included).
@@ -39,6 +39,7 @@ let
     cross.perl.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
         ./patches/ext-re-static-aux.patch
+        ./patches/perldoc-no-pager-stdout.patch
         ./patches/perl-inc-macro-vfs-fixed-inc.patch
         ./patches/time-hires-win32-target-osname.patch
         ./patches/errno-win32-target-osname.patch
@@ -121,7 +122,7 @@ let
     done
     cp ${winSrc}/sitecustomize_win.pl "$__unpin_stage/$__ver/site_perl/sitecustomize.pl"
     find "$__unpin_stage" -type f \( -name '*.a' -o -name '*.h' -o -name '*.ld' \
-      -o -name '*.pod' -o -path '*/CORE/*' \) -delete
+      -o -path '*/CORE/*' \) -delete
     # scrub any residual /nix store path out of every staged text file (the
     # treePerl Config scrub runs upstream): the STORED shared dict would else
     # bake store-path hashes verbatim, retained by nix as spurious refs.
@@ -134,7 +135,7 @@ let
     name = "perl-vfs-win-o";
     dontUnpack = true;
     buildPhase = ''
-      $CC -O2 -std=gnu17 -DMINIZ_USE_ZSTD -DUNPIN_VFS_SELF -I${ulib.vfsCore} -c ${ulib.vfsCore}/vfs.c -o vfs.o
+      $CC -O2 -std=gnu17 -DMINIZ_USE_ZSTD -DUNPIN_VFS_SELF -DUNPIN_VFS_DIRS -I${ulib.vfsCore} -c ${ulib.vfsCore}/vfs.c -o vfs.o
       $CC -O2 -std=gnu17 -DMINIZ_USE_ZSTD -I${ulib.vfsCore} -c ${ulib.vfsCore}/miniz.c -o miniz.o
       $CC -O2 -std=gnu17 -DMINIZ_USE_ZSTD -DUNPIN_ZSTD_VENDORED -I${ulib.vfsCore} -c ${ulib.vfsCore}/unpin_zstd.c -o unpin_zstd.o
     '';
@@ -158,7 +159,7 @@ let
   # reusing the exact link the perl$x rule would run (captured with `make -n
   # perl`, so LDFLAGS/LIBS/static.list/ext.libs all match).
   #
-  # The four win32_* interceptions used to be `ld --wrap`. Under the engine every
+  # The win32_* interceptions used to be `ld --wrap`. Under the engine every
   # object is bitcode and the multicall module replays this link with `ld.lld -r`,
   # which carries no --wrap flags, so the same binding is done in the IR: the
   # object that DEFINES a wrapped name renames it (and its own calls) to
@@ -177,7 +178,8 @@ let
 
       MT=${ep.multitool}
       ${ep.vfsShellFns}
-      WRAPPED="win32_open win32_stat win32_lstat win32_access"
+      # opendir too: perldoc lists /zip directories.
+      WRAPPED="win32_open win32_stat win32_lstat win32_access win32_opendir"
 
       # ld --wrap, in the IR. $2.. are the names to bind in bitcode object $1.
       irwrap() {

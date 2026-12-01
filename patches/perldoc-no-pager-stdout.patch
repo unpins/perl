@@ -1,0 +1,22 @@
+diff -ruN a/cpan/Pod-Perldoc/lib/Pod/Perldoc.pm b/cpan/Pod-Perldoc/lib/Pod/Perldoc.pm
+--- a/cpan/Pod-Perldoc/lib/Pod/Perldoc.pm
++++ b/cpan/Pod-Perldoc/lib/Pod/Perldoc.pm
+@@ -1928,13 +1928,15 @@
+         foreach my $pager (@pagers) {
+             $self->aside("About to try calling $pager $output\n");
+             if ($self->is_vms) {
+-                last if system("$pager $output") == 0;
++                return if system("$pager $output") == 0;
+ 	    } elsif($self->is_amigaos) { 
+-                last if system($pager, $output) == 0;
++                return if system($pager, $output) == 0;
+             } else {
+-                last if system("$pager \"$output\"") == 0;
++                return if system("$pager \"$output\"") == 0;
+             }
+         }
++        # No pager ran: print the text rather than lose it.
++        $self->page($output, 1);
+     }
+     return;
+ }

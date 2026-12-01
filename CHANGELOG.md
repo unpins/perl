@@ -2,8 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `perldoc`, `splain` and `pl2pm`. The `.pod` documentation now ships in the
+  binary, so `perldoc -f open`, `perldoc perlvar` and `splain` work.
+
 ### Fixed
 
+- On 32-bit ARM, RISC-V and PowerPC Linux, perl panicked
+  (`panic: … needs an '='`) when the locale categories differed, e.g.
+  `LANG=C.UTF-8` with one `LC_*` set to another locale.
 - On Windows, `Errno` knew none of the standard error codes (`ENOENT`, `EINTR`,
   `EEXIST`, …), so `$!{ENOENT}` was always false and modules that import them
   failed to load — `HTTP::Tiny` among them.

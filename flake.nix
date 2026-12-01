@@ -33,14 +33,14 @@
   #     (opt -S | sed | opt) to the unpinvfs_* shims (the tcc approach). One path
   #     for Linux and darwin.
   #
-  # Multicall: the 16 pure-Perl utilities that run cleanly in a static, no-XS
-  # binary (cpan, json_pp, shasum, prove, pod2*, ptar*, …) are embedded as
+  # Multicall: the 19 pure-Perl utilities that run cleanly in a static, no-XS
+  # binary (cpan, json_pp, perldoc, shasum, prove, pod2*, ptar*, …) are embedded as
   # `/zip/bin/<name>` scripts and dispatched by argv[0] — `main` is intercepted
   # (perlmain's `main` is IR-renamed to `real_main`; dispatch.o supplies `main`)
   # so invoking the binary as `json_pp` runs the embedded script. The shipping
   # embed harvests the names so `unpin install perl` creates the command links.
   # Excluded: XS-codegen/dev tools (xsubpp/h2xs/enc2xs/…), perlbug/libnetcfg,
-  # perlivp, and the tools that need a `.pod` we drop for size (perldoc, splain).
+  # perlivp and ptardiff. The .pod files stay in the payload for perldoc/splain.
   #
   # This is a single-static binary: it is `-Uusedl` (no DynaLoader), so XS
   # modules cannot be loaded. Pure-Perl modules install fine — `sitecustomize.pl`
@@ -53,12 +53,12 @@
     let
       ulib = unpins-lib.lib;
 
-      # The 16 curated multicall applets. Kept in sync with src/dispatch.c
+      # The 19 curated multicall applets. Kept in sync with src/dispatch.c
       # and src/win/dispatch_win.c.
       applets = [
-        "cpan" "corelist" "encguess" "json_pp" "piconv"
+        "cpan" "corelist" "encguess" "json_pp" "perldoc" "piconv" "pl2pm"
         "pod2html" "pod2man" "pod2text" "pod2usage" "podchecker"
-        "prove" "ptar" "ptargrep" "shasum"
+        "prove" "ptar" "ptargrep" "shasum" "splain"
         "streamzip" "zipdetails"
       ];
 
@@ -81,7 +81,7 @@
           crossCompiling = !(sp.stdenv.buildPlatform.canExecute host);
           prefix = sp.stdenv.cc.targetPrefix;
 
-          perlPatches = [ ./patches/ext-re-static-aux.patch ];
+          perlPatches = [ ./patches/ext-re-static-aux.patch ./patches/perldoc-no-pager-stdout.patch ];
 
           # The target musl's headers (nix-lib's header-only install), so perl's
           # native Configure has real files for its `test -f` probes: the
@@ -132,7 +132,7 @@
           # (lib/perl5 -> share/perl5) transforms directly to the generated
           # config.sh, then regenerate config.h + Makefile.config from it.
           zipConfigCross = ''
-            ${pkgs.buildPackages.perl}/bin/perl ${./src/cross_config.pl} config.sh
+            ${pkgs.buildPackages.perl}/bin/perl ${./src/cross_config.pl} config.sh ${if isDarwin then "darwin" else "musl"}
             # perl-cross skips staging static-XS .pm (List::Util/File::Spec/...);
             # patch the Makefile's static rule to also run pm_to_blib.
             ${pkgs.buildPackages.perl}/bin/perl ${./src/cross_static_pm.pl} Makefile
@@ -235,6 +235,10 @@
                 then builtins.filter (f: !sp.lib.hasPrefix "-Accflags=" f) (old.configureFlags or [ ])
                 else old.configureFlags or [ ])
                 ++ [ "-Dusesitecustomize" ]
+                # A threaded perl reads directories through readdir_r, which the
+                # embedded /zip tree does not serve (readdir ends at once). Plain
+                # readdir is per-DIR safe on musl and darwin.
+                ++ [ "-Ud_readdir_r" ]
                 # perl's native Configure scans $libpth for the libc archive to
                 # nm-extract symbols from; nixpkgs derives that dir from
                 # stdenv.cc.libc, which is null under the unpin-llvm engine (musl
@@ -342,8 +346,8 @@
           # Runtime stage for withUnpinEmbed: the harvested @INC tree
           # (share/perl5, incl. the runtime sitecustomize.pl) + the applet
           # scripts (bin/<name>, shebang scrubbed to /zip/bin/perl so no /nix
-          # path leaks), minus the dev/compile + perldoc files (.a/.h/.ld/.pod,
-          # CORE/). The nix-lib embed packs it into the binary's single EOF ZIP
+          # path leaks), minus the dev/compile files (.a/.h/.ld, CORE/). The
+          # nix-lib embed packs it into the binary's single EOF ZIP
           # (runtime entries zstd method 93 against the shared ".unpin/zdict"
           # dict it trains). The VFS strips the "/zip/" mount prefix on lookup,
           # so ZIP keys are "share/perl5/..." and "bin/<name>", read back by the
@@ -353,7 +357,7 @@
             cp -rL ${treePerl}/share/perl5 "$__unpin_stage/share/perl5"
             chmod -R u+w "$__unpin_stage"
             find "$__unpin_stage" -type f \( -name '*.a' -o -name '*.h' -o -name '*.ld' \
-              -o -name '*.pod' -o -path '*/CORE/*' \) -delete
+              -o -path '*/CORE/*' \) -delete
             for __a in ${sp.lib.escapeShellArgs applets}; do
               sed '1s|^#!.*|#!/zip/bin/perl|' "${treePerl}/bin/$__a" > "$__unpin_stage/bin/$__a"
             done
@@ -387,7 +391,7 @@
               # these names (see the build-B buildPhase), not by `ld --wrap`. The
               # 32-bit-musl _REDIR_TIME64 stat/lstat rename is handled by that same
               # IR sed, so no -DUNPIN_WRAP_TIME64 here.
-              $CC -O2 -DMINIZ_USE_ZSTD -DUNPIN_VFS_SELF -DUNPIN_VFS_NOWRAP -I. -c vfs.c -o vfs.o
+              $CC -O2 -DMINIZ_USE_ZSTD -DUNPIN_VFS_DIRS -DUNPIN_VFS_SELF -DUNPIN_VFS_NOWRAP -I. -c vfs.c -o vfs.o
               $CC -O2 -DMINIZ_USE_ZSTD -I. -c miniz.c -o miniz.o
               $CC -O2 -DMINIZ_USE_ZSTD -DUNPIN_ZSTD_VENDORED -I. -c unpin_zstd.c -o unpin_zstd.o
             '';
@@ -434,7 +438,11 @@
 
               # isbc + vfsSed + bcrewrite (the IR VFS-rewrite core, incl. the
               # arch-specific darwin stat/lstat rules) — shared from nix-lib.
-              ${ep.vfsShellFns}
+              # The dir family too: perldoc tests `-d` on each @INC entry and
+              # lists /zip directories.
+              ${ulib.vfsBindFns {
+                  syms = [ "open" "stat" "lstat" "access" "opendir" "readdir" "closedir" ];
+                }}
 
               # A full upstream build first: perl links with its own main and
               # against a pristine libperl.a, so the interpreter that runs the
@@ -474,6 +482,21 @@
               rm -f perl
               relink=$(make -n perl | grep -E -- '-o perl ' | tail -1)
               test -n "$relink" || { echo "could not capture perl link command"; exit 1; }
+              # The static XS archives on that link too: File::Glob lists
+              # directories itself, others open files.
+              for a in $(printf '%s\n' $relink | grep -E '\.a$'); do
+                case "$a" in *libperl.a) continue ;; esac
+                [ -f "$a" ] || continue
+                abs=$(readlink -f "$a")
+                rm -rf .vfsx && mkdir .vfsx
+                ( cd .vfsx && $MT ar x "$abs" )
+                for o in .vfsx/*; do
+                  [ -f "$o" ] || continue
+                  isbc "$o" && bcrewrite "$o"
+                done
+                rm -f "$a" && $MT ar rcs "$a" .vfsx/*
+              done
+              rm -rf .vfsx
               OBJS="${vfsObj}/vfs.o ${vfsObj}/miniz.o ${vfsObj}/unpin_zstd.o ${dispatchObj}/dispatch.o"
               eval "''${relink/-o perl /-o perl $OBJS }"
               test -f perl || { echo "relink produced no perl"; exit 1; }

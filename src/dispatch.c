@@ -18,21 +18,20 @@
  * main() from a native object, so there the dispatcher takes the `main` name and
  * perlmain's becomes __real_main.
  *
- * Curated list (16): the pure-Perl end-user utilities that run cleanly in a
+ * Curated list (19): the pure-Perl end-user utilities that run cleanly in a
  * single static -Uusedl binary. XS-codegen/dev tools (xsubpp, h2xs, enc2xs,
- * h2ph, pl2pm, instmodsh), mail/config helpers (perlbug, perlthanks, libnetcfg),
- * the install-layout probe (perlivp), Text::Diff-dependent ptardiff, and the
- * tools that need a .pod we drop from the EOF ZIP (perldoc, splain -> perldiag.pod)
- * are intentionally excluded.
+ * h2ph, instmodsh), mail/config helpers (perlbug, perlthanks, libnetcfg),
+ * the install-layout probe (perlivp) and Text::Diff-dependent ptardiff are
+ * intentionally excluded.
  */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
 static const char *const applets[] = {
-    "cpan", "corelist", "encguess", "json_pp", "piconv",
+    "cpan", "corelist", "encguess", "json_pp", "perldoc", "piconv", "pl2pm",
     "pod2html", "pod2man", "pod2text", "pod2usage", "podchecker",
-    "prove", "ptar", "ptargrep", "shasum",
+    "prove", "ptar", "ptargrep", "shasum", "splain",
     "streamzip", "zipdetails", NULL
 };
 

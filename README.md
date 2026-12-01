@@ -18,7 +18,7 @@ unpin perl -e 'print "hello\n"'
 unpin perl script.pl
 ```
 
-`unpin install perl` also creates 16 bundled commands — `cpan`, `json_pp`, `shasum`, `prove`, `pod2man`, … (full list: `unpin info perl`):
+`unpin install perl` also creates 19 bundled commands — `cpan`, `json_pp`, `perldoc`, `shasum`, `prove`, `pod2man`, … (full list: `unpin info perl`):
 
 ```bash
 unpin install perl
@@ -60,9 +60,7 @@ The [Releases](https://github.com/unpins/perl/releases) page has standalone bina
   This works for pure-Perl modules. Modules with C code cannot be added: the
   binary cannot load compiled extensions.
 - **Not included:** programs that need what a single binary does not carry:
-  `perldoc` and `splain` (the `.pod` files are not shipped; read the
-  documentation with `unpin man perl <page>`), the programs for writing C
-  extensions (`xsubpp`, `h2xs`, `h2ph`, `enc2xs` and `instmodsh`), the
-  install-check and bug-report programs `perlivp`, `perlbug`, `perlthanks` and
-  `libnetcfg`, the Perl 4 converter `pl2pm`, and `ptardiff`, which needs
+  the programs for writing C extensions (`xsubpp`, `h2xs`, `h2ph`, `enc2xs`
+  and `instmodsh`), the install-check and bug-report programs `perlivp`,
+  `perlbug`, `perlthanks` and `libnetcfg`, and `ptardiff`, which needs
   `Text::Diff` from CPAN.

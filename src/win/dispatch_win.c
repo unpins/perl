@@ -21,9 +21,9 @@
 #include <stdlib.h>
 
 static const char *const applets[] = {
-    "cpan", "corelist", "encguess", "json_pp", "piconv",
+    "cpan", "corelist", "encguess", "json_pp", "perldoc", "piconv", "pl2pm",
     "pod2html", "pod2man", "pod2text", "pod2usage", "podchecker",
-    "prove", "ptar", "ptargrep", "shasum",
+    "prove", "ptar", "ptargrep", "shasum", "splain",
     "streamzip", "zipdetails", NULL
 };
 
