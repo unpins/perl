@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Multicall dispatch for the embedded single-binary perl.
  *
  * perl has no native argv[0] dispatch, so we intercept main itself. When the

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Multicall dispatch for the embedded single-binary perl.exe (mingw win32).
  *
  * perl has no native argv[0] dispatch, so we intercept main itself. mingw's
