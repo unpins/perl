@@ -534,6 +534,7 @@
     ulib.mkStandaloneFlake {
       inherit self;
       name = "perl";
+      license = "Artistic-1.0-Perl OR GPL-1.0-or-later";
       # Build via the unpin-llvm engine: pkgsStatic is swapped to the engine
       # stdenv, so every object (perl + its whole link closure) compiles to LLVM
       # bitcode and the shipped binary is LTO-linked — whole-program optimisation
