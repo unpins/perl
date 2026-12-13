@@ -230,9 +230,11 @@ let
       test -f perl.exe || { echo "relink produced no perl.exe"; exit 1; }
       runHook postBuild
     '';
-  }).overrideAttrs (_: {
+  }).overrideAttrs (o: {
     pname = "perl";
     meta = (cross.perl.meta or { }) // { mainProgram = "perl"; };
+    # The relink takes these by path, so the license walk does not reach them.
+    passthru = (o.passthru or { }) // { unpinComponents = [ vfsObj dispatchObj ]; };
   });
 
   # The @INC tree + applet scripts are embedded; ship none on disk. Drop the

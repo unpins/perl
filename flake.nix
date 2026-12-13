@@ -517,9 +517,11 @@
             done
           '';
 
-          vfsPerl = enginePerl.overrideAttrs (_: {
+          vfsPerl = enginePerl.overrideAttrs (o: {
             pname = "perl";
             meta = (sp.perl.meta or { }) // { mainProgram = "perl"; };
+            # The relink takes these by path, so the license walk does not reach them.
+            passthru = (o.passthru or { }) // { unpinComponents = [ vfsObj dispatchObj ]; };
           });
         in
         # The PRISTINE VFS perl base (no embed) + the @INC runtime stage. The
